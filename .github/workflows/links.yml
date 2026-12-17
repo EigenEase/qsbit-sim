@@ -27,7 +27,7 @@ jobs:
           lycheeVersion: v0.24.2
           args: >-
             --no-progress --scheme https --scheme http --exclude-loopback
-            --timeout 30 --max-retries 2 --max-concurrency 4
+            --timeout 30 --max-retries 2 --retry-wait-time 30 --max-concurrency 4
             './*.md' 'docs/**/*.md' 'examples/**/*.md'
           fail: true
           failIfEmpty: true
