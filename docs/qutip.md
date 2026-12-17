@@ -134,6 +134,6 @@ Markovian dissipation. Hardware comparisons require calibrated frequencies,
 couplings, delivered waveforms and readout parameters.
 
 The solver interface follows QuTiP's
-[time-dependent dynamics](https://qutip.readthedocs.io/en/stable/guide/dynamics/dynamics-time.html)
-and [Lindblad master equation](https://qutip.readthedocs.io/en/stable/guide/dynamics/dynamics-master.html)
+[time-dependent dynamics](https://github.com/qutip/qutip/blob/v5.3.1/doc/guide/dynamics/dynamics-time.rst)
+and [Lindblad master equation](https://github.com/qutip/qutip/blob/v5.3.1/doc/guide/dynamics/dynamics-master.rst)
 documentation.
