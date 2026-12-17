@@ -73,6 +73,74 @@ private:
   Tick now_ = 0;
 };
 
+void external_queries() {
+  Trace trace;
+  DecoderSystemConfig config;
+  auto &external = config.external.emplace();
+  external.observables[0] = {7, 8};
+  std::vector<DecoderMessage> accepted;
+  bool admit = false;
+  unsigned restarts = 0;
+  DecoderProgress progress;
+  external.accept = [&](const DecoderMessage &message) {
+    if (admit)
+      accepted.push_back(message);
+    return admit;
+  };
+  external.advance = [&](Tick) { return progress; };
+  external.restart = [&] { ++restarts; };
+  DecoderSystem system(config, trace);
+  Tick now = 4;
+  auto write = [&](unsigned core, unsigned offset, unsigned value) {
+    return system.access(core, {1, config.base + offset, value, 4, true, false}, now, 3);
+  };
+  auto read = [&](unsigned core, unsigned offset) {
+    return system.access(core, {1, config.base + offset}, now, 3).value();
+  };
+  CHECK(write(0, 4, 3) && write(0, 8, 5) && write(0, 16, 12));
+  CHECK(write(0, 24, 2) && write(0, 28, 1));
+  CHECK(!write(0, 20, 1) && accepted.empty());
+  admit = true;
+  CHECK(write(0, 20, 1));
+  CHECK(accepted.size() == 1 && accepted.front().tick == now && accepted.front().epoch == 3);
+  const auto packet = std::get<DecoderSubmit>(accepted.front().payload);
+  CHECK(packet.data == 5 && packet.count == 3 && packet.tag == 12);
+  CHECK(packet.instance == 0x100000002ULL);
+  faults(ErrorCode::InvalidOperand, [&] { write(0, 20, 4); });
+  CHECK(write(0, 16, 7) && write(0, 20, 4));
+  const auto first = accepted.back();
+  CHECK(std::get<DecoderQuery>(first.payload).instance == packet.instance);
+  CHECK(write(1, 16, 8) && write(1, 20, 4));
+  const auto second = accepted.back();
+  CHECK(read(0, 20) == 2 && read(1, 20) == 2);
+  faults(ErrorCode::Protocol, [&] { read(0, 24); });
+  faults(ErrorCode::Protocol, [&] { write(0, 20, 4); });
+  progress = {9, {{second.id, false}}};
+  system.step(now, 3);
+  CHECK(read(0, 20) == 2 && read(1, 20) == 1 && read(1, 24) == 0);
+  CHECK(system.next_boundary(now) == 9 && !system.idle());
+  CHECK(write(1, 20, 3) && read(1, 20) == 0);
+  now = 9;
+  CHECK(read(0, 20) == 2);
+  progress = {20, {{first.id, true}}};
+  system.step(now, 3);
+  CHECK(read(0, 20) == 1 && read(0, 24) == 1 && !system.idle());
+  now = 20;
+  progress = {{}, {{first.id, true}}};
+  faults(ErrorCode::Protocol, [&] { system.step(now, 3); });
+  CHECK(write(0, 20, 3) && write(0, 20, 4));
+  const auto cancelled = accepted.back().id;
+  CHECK(write(0, 20, 2) && read(0, 20) == 0);
+  CHECK(write(0, 20, 4) && accepted.back().id != cancelled);
+  progress = {{}, {{cancelled, false}}};
+  faults(ErrorCode::Protocol, [&] { system.step(now, 3); });
+  system.reset();
+  CHECK(restarts == 1 && system.idle() && !system.next_boundary(now));
+  CHECK(write(0, 16, 8) && write(0, 20, 4));
+  progress = {now, {}};
+  faults(ErrorCode::BackendFailure, [&] { system.step(now, 4); });
+}
+
 void mmio_commands() {
   DecoderMmio mmio(0x40000000, {7});
   const auto write = [&](unsigned offset, std::uint32_t value) {
@@ -266,6 +334,7 @@ void reset_boundaries() {
 int main() {
   try {
     mmio_commands();
+    external_queries();
     response_order();
     response_contention();
     response_cancellation();

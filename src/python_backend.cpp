@@ -8,11 +8,66 @@
 
 namespace py = pybind11;
 namespace qsbit {
-DecoderSystemConfig python_decoders(const std::string &config) {
+namespace {
+ExternalDecoderConfig external_decoder(const py::object &module, const py::dict &config) {
+  ExternalDecoderConfig result;
+  for (auto decoder : config["decoders"]) {
+    auto &ids = result.observables[decoder["id"].cast<std::uint32_t>()];
+    for (auto observable : decoder["observables"])
+      ids.insert(observable["id"].cast<std::uint32_t>());
+  }
+  auto adapter = module.attr("ExternalDecoder")(config);
+  result.accept = [adapter](const DecoderMessage &message) {
+    py::dict event;
+    event["tick"] = message.tick;
+    event["epoch"] = message.epoch;
+    event["id"] = message.id;
+    event["core"] = message.core;
+    if (const auto *packet = std::get_if<DecoderSubmit>(&message.payload)) {
+      event["kind"] = "measurement";
+      event["decoder"] = packet->decoder;
+      event["instance"] = packet->instance;
+      event["tag"] = packet->tag;
+      event["count"] = packet->count;
+      event["data"] = packet->data;
+    } else if (const auto *query = std::get_if<DecoderQuery>(&message.payload)) {
+      event["kind"] = "query";
+      event["decoder"] = query->decoder;
+      event["instance"] = query->instance;
+      event["observable"] = query->observable;
+    } else {
+      event["kind"] = "reset";
+      event["decoder"] = std::get<DecoderReset>(message.payload).decoder;
+    }
+    try {
+      return adapter.attr("accept")(event).cast<bool>();
+    } catch (const py::error_already_set &e) {
+      throw Fault(ErrorCode::BackendFailure, e.what());
+    }
+  };
+  result.advance = [adapter](Tick tick) {
+    const auto progress = adapter.attr("advance")(tick).cast<py::tuple>();
+    DecoderProgress update;
+    update.next_tick = progress[0].cast<std::optional<Tick>>();
+    for (auto pair : progress[1]) {
+      auto response = py::reinterpret_borrow<py::tuple>(pair);
+      update.responses.push_back({response[0].cast<Id>(), response[1].cast<bool>()});
+    }
+    return update;
+  };
+  result.restart = [adapter]() { adapter.attr("restart")(); };
+  return result;
+}
+} // namespace
+DecoderSystemConfig python_decoders(const std::string &config) try {
   auto module = py::module_::import("qsbit_backend.decoding");
   auto settings = module.attr("validate")(py::module_::import("json").attr("loads")(config));
   DecoderSystemConfig result;
   result.base = settings["mmio_base"].cast<std::uint32_t>();
+  if (py::cast<py::dict>(settings).contains("external")) {
+    result.external = external_decoder(module, settings["external"].cast<py::dict>());
+    return result;
+  }
   result.request_capacity = settings["request_capacity"].cast<std::uint32_t>();
   result.result_capacity = settings["result_capacity"].cast<std::uint32_t>();
   result.link_latency = settings["link_latency"].cast<Tick>();
@@ -30,6 +85,9 @@ DecoderSystemConfig python_decoders(const std::string &config) {
          }});
   }
   return result;
+} catch (const py::error_already_set &e) {
+  // Materialize Python diagnostics while the embedded interpreter is still alive.
+  throw Fault(ErrorCode::BackendFailure, e.what());
 }
 namespace {
 py::dict descriptor(const EventSpec &a) {

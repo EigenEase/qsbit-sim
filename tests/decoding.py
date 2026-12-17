@@ -3,7 +3,18 @@
 import copy
 import unittest
 
-from qsbit_backend.decoding import create, validate
+from qsbit_backend.decoding import ExternalDecoder, create, validate
+
+
+class TestAdapter:
+    def __init__(self, config):
+        self.flip = False
+
+    def accept(self, event):
+        return event
+
+    def advance(self, tick):
+        return 10, [(2, self.flip)]
 
 
 class Decoding(unittest.TestCase):
@@ -46,6 +57,26 @@ class Decoding(unittest.TestCase):
             invalid["options"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 create(invalid)
+
+    def test_external(self):
+        decoder = {"id": 3, "observables": [{"id": 7}]}
+        external = {"factory": f"{__name__}:TestAdapter", "decoders": [decoder], "sites": []}
+        validate({"mmio_base": 0, "external": external})
+        adapter = ExternalDecoder(external)
+        self.assertFalse(adapter.accept(False))
+        self.assertEqual(adapter.advance(5), (10, [(2, False)]))
+        with self.assertRaises(ValueError):
+            adapter.accept(1)
+        with self.assertRaises(ValueError):
+            adapter.advance(10)
+        adapter.backend.flip = 2
+        with self.assertRaises(ValueError):
+            adapter.advance(5)
+        adapter.restart()
+        self.assertEqual(adapter.advance(5), (10, [(2, False)]))
+        decoder["observables"].append({"id": 7})
+        with self.assertRaisesRegex(ValueError, "unique"):
+            validate({"mmio_base": 0, "external": external})
 
     def test_transport_config(self):
         config = {

@@ -21,11 +21,24 @@ std::set<std::uint32_t> decoder_ids(const DecoderSystemConfig &config) {
   std::set<std::uint32_t> ids;
   for (const auto &decoder : config.decoders)
     ids.insert(decoder.id);
+  if (config.external) {
+    const auto &backend = *config.external;
+    require(ids.empty() && !backend.observables.empty() && backend.accept && backend.advance &&
+                backend.restart,
+            ErrorCode::InvalidProfile, "invalid external decoder configuration");
+    for (const auto &[decoder, observables] : backend.observables) {
+      require(!observables.empty(), ErrorCode::InvalidProfile, "missing decoder observables");
+      ids.insert(decoder);
+    }
+  }
   return ids;
 }
 } // namespace
 DecoderSystem::DecoderSystem(DecoderSystemConfig config, Trace &trace)
-    : config_(std::move(config)), trace_(trace), mmio_(config_.base, decoder_ids(config_)) {
+    : config_(std::move(config)), trace_(trace),
+      mmio_(config_.base, decoder_ids(config_), config_.external.has_value()) {
+  if (config_.external)
+    return;
   require(config_.request_capacity > 0 && config_.result_capacity > 0 &&
               config_.bytes_per_tick > 0 && config_.link_latency > 0,
           ErrorCode::InvalidProfile, "invalid decoder transport configuration");
@@ -54,6 +67,8 @@ std::optional<std::uint32_t> DecoderSystem::access(std::uint32_t core, const Mem
   const auto command = mmio_.access(core, request);
   if (!command)
     return 0;
+  if (config_.external)
+    return external_access(core, *command, now, epoch);
   if (const auto *consume = std::get_if<DecoderConsume>(&*command)) {
     auto &session = sessions_[{core, consume->decoder}];
     require(session.result.has_value() && !session.submitted && session.measurements.empty(),
@@ -109,6 +124,8 @@ std::optional<std::uint32_t> DecoderSystem::access(std::uint32_t core, const Mem
   return 0;
 }
 void DecoderSystem::step(Tick now, Epoch epoch) {
+  if (config_.external)
+    return external_step(now, epoch);
   advance_transmission(now, epoch);
   advance_jobs(now, epoch);
   admit_requests(now, epoch);
@@ -216,6 +233,13 @@ void DecoderSystem::transmit_result(Tick now) {
 }
 void DecoderSystem::reset() {
   mmio_.reset();
+  if (config_.external) {
+    config_.external->restart();
+    queries_.clear();
+    external_wakeup_.reset();
+    external_dirty_ = false;
+    return;
+  }
   sessions_.clear();
   requests_.clear();
   reset_request_.reset();
@@ -224,11 +248,17 @@ void DecoderSystem::reset() {
   tx_available_ = rx_available_ = 0;
 }
 bool DecoderSystem::idle() const {
+  if (config_.external)
+    return !external_dirty_ && !external_wakeup_ &&
+           std::all_of(queries_.begin(), queries_.end(),
+                       [](const auto &q) { return q.second.flip.has_value(); });
   return requests_.empty() && !reset_request_ && jobs_.empty() &&
          std::all_of(sessions_.begin(), sessions_.end(),
                      [](const auto &entry) { return entry.second.measurements.empty(); });
 }
 std::optional<Tick> DecoderSystem::next_boundary(Tick now) const {
+  if (config_.external)
+    return external_wakeup_;
   std::optional<Tick> next;
   const auto include = [&](Tick tick) {
     if (tick > now && (!next || tick < *next))

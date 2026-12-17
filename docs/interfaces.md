@@ -379,6 +379,7 @@ according to `kind` rather than treating zero as a missing value.
 | `ExecutionFlagsUpdated` | Measurement ID, target and bit used to update execution flags after the triggering decision. |
 | `MeasurementRegisterRead` | Reading instruction ID, target qubit and returned bit. |
 | `DecoderRequestSubmitted`, `DecoderRequestSent`, `DecoderRequestArrived` | Request identity, requesting `core` and decoder ID in `decoder.id`; see [decoder traces](decoding.md#trace). |
+| `DecoderQuerySubmitted` | An external query with `decoder.observable` and `decoder.instance`. Response and consumption events use the same request ID. |
 | `DecoderStarted`, `DecoderCompleted`, `DecoderResultReturned`, `DecoderReset`, `DecoderResultConsumed` | Decoder processing and result lifetime; decoder ID in `decoder.id`. |
 | `EndOfStreamVisible` | Last enqueued label when the TCU receives closure. |
 | `SessionReset` and `ResetAborted` | New epoch and aborted event IDs where applicable. |

@@ -78,6 +78,13 @@ add_test(NAME cli.install COMMAND "${Python3_EXECUTABLE}"
   --source "${CMAKE_CURRENT_SOURCE_DIR}" --libdir "${CMAKE_INSTALL_LIBDIR}"
   --program "${EXAMPLE_IMAGE_bell}" ${INSTALL_TEST_OPTIONS})
 set_tests_properties(cli.install PROPERTIES TIMEOUT 60 LABELS "fast;integration")
+if(QSBIT_PYTHON_BACKENDS AND QSBIT_QIR_COMPILER)
+  add_test(NAME example.observable_query COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/observable_query.py"
+    "${QSBIT_QIR_COMPILER}" "$<TARGET_FILE:qsbit_sim>"
+    "${CMAKE_CURRENT_BINARY_DIR}/observable-query")
+  set_tests_properties(example.observable_query PROPERTIES TIMEOUT 60 LABELS "integration;backend")
+endif()
 if(QSBIT_TEST_QEC)
   add_test(NAME decoder.pymatching COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/decoding.py")

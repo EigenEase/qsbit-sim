@@ -31,6 +31,9 @@ std::string quoted(const std::string &s) {
 const char *decoder_name(DecoderEventKind kind) {
   const char *name = nullptr;
   switch (kind) {
+  case DecoderEventKind::QuerySubmitted:
+    name = "DecoderQuerySubmitted";
+    break;
   case DecoderEventKind::RequestSubmitted:
     name = "DecoderRequestSubmitted";
     break;
@@ -115,8 +118,12 @@ void Trace::write_jsonl(std::ostream &out) const {
     if (decoder) {
       const auto &d = decoder->state;
       out << ",\"decoder\":{\"id\":" << d.id << ",\"tag\":" << d.tag
-          << ",\"requests\":" << d.requests << ",\"resets\":" << d.resets << ",\"jobs\":" << d.jobs
-          << '}';
+          << ",\"requests\":" << d.requests << ",\"resets\":" << d.resets << ",\"jobs\":" << d.jobs;
+      if (d.instance)
+        out << ",\"instance\":" << *d.instance;
+      if (d.observable)
+        out << ",\"observable\":" << *d.observable;
+      out << '}';
     }
     if (pipeline) {
       out << ",\"pipeline\":{\"halted\":" << (pipeline->halted ? "true" : "false");

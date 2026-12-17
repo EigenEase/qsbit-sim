@@ -25,6 +25,7 @@ struct CpuPipelineState {
   bool operator==(const CpuPipelineState &) const = default;
 };
 enum class DecoderEventKind {
+  QuerySubmitted,
   RequestSubmitted,
   RequestSent,
   RequestArrived,
@@ -37,6 +38,8 @@ enum class DecoderEventKind {
 struct DecoderTrace {
   std::uint32_t id, tag;
   std::size_t requests, resets, jobs;
+  std::optional<std::uint64_t> instance = {};
+  std::optional<std::uint32_t> observable = {};
 };
 struct DecoderEvent {
   DecoderEventKind kind;

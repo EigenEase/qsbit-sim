@@ -10,8 +10,8 @@
 
 namespace qsbit {
 namespace registers = contract::decoder;
-DecoderMmio::DecoderMmio(std::uint32_t base, std::set<std::uint32_t> decoders)
-    : base_(base), decoders_(std::move(decoders)) {
+DecoderMmio::DecoderMmio(std::uint32_t base, std::set<std::uint32_t> decoders, bool external)
+    : base_(base), external_(external), decoders_(std::move(decoders)) {
   require(base % 4 == 0 && base <= UINT32_MAX - (registers::RegisterBytes - 1),
           ErrorCode::InvalidProfile, "invalid decoder MMIO address");
 }
@@ -49,9 +49,17 @@ std::optional<DecoderCommand> DecoderMmio::access(std::uint32_t core,
     case registers::Tag:
       r.tag = request.value;
       return {};
+    case registers::ResultLow:
+    case registers::ResultHigh:
+      require(external_, ErrorCode::InvalidOperand, "read-only decoder register");
+      (offset == registers::ResultLow ? r.instance_low : r.instance_high) = request.value;
+      return {};
     case registers::Command:
       require(decoders_.contains(r.decoder), ErrorCode::InvalidOperand, "unknown decoder id");
       switch (request.value) {
+      case registers::Query:
+        require(external_, ErrorCode::InvalidOperand, "query requires external decoding");
+        return DecoderQuery{r.decoder, r.tag, r.instance()};
       case registers::Consume:
         return DecoderConsume{r.decoder};
       case registers::Reset:
@@ -60,7 +68,7 @@ std::optional<DecoderCommand> DecoderMmio::access(std::uint32_t core,
         require(r.count > 0 && r.count <= 64, ErrorCode::InvalidOperand,
                 "decoder packet must contain 1 to 64 bits");
         return DecoderSubmit{r.decoder, r.count, r.tag,
-                             std::uint64_t(r.low) | (std::uint64_t(r.high) << 32)};
+                             std::uint64_t(r.low) | (std::uint64_t(r.high) << 32), r.instance()};
       default:
         throw Fault(ErrorCode::InvalidOperand, "invalid decoder command");
       }

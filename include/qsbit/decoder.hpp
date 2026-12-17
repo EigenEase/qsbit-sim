@@ -1,5 +1,6 @@
 #pragma once
 
+#include "qsbit/decoder/external.hpp"
 #include "qsbit/decoder/mmio.hpp"
 #include "qsbit/trace.hpp"
 #include <deque>
@@ -18,6 +19,7 @@ struct DecoderSystemConfig {
   Tick link_latency = 1;
   std::uint32_t bytes_per_tick = 1, packet_overhead = 16;
   std::vector<DecoderConfig> decoders;
+  std::optional<ExternalDecoderConfig> external = {};
 };
 class DecoderSystem {
 public:
@@ -32,6 +34,18 @@ public:
   [[nodiscard]] std::optional<Tick> next_boundary(Tick now) const;
 
 private:
+  struct OpenQuery {
+    Id id;
+    DecoderQuery target;
+    std::optional<bool> flip;
+  };
+  std::optional<std::uint32_t> external_access(std::uint32_t core, const DecoderCommand &command,
+                                               Tick now, Epoch epoch);
+  void external_step(Tick now, Epoch epoch);
+  std::map<std::pair<std::uint32_t, std::uint32_t>, OpenQuery> queries_;
+  std::optional<Tick> external_wakeup_;
+  bool external_dirty_ = false;
+
   struct Session {
     std::vector<std::uint8_t> measurements;
     std::optional<std::uint64_t> result;

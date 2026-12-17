@@ -265,9 +265,9 @@ public:
 
 ## Decoder configuration
 
-`DecoderSystemConfig` supplies bounded transport parameters and numerical
-callbacks. Each callback accepts one measurement window and returns correction
-bits. See [decoder feedback](decoding.md) for timing and register semantics.
+`DecoderSystemConfig` selects a built-in transport with numerical callbacks
+or an external system that accepts individual messages and schedules wakeups.
+See [decoder feedback](decoding.md) for timing and register semantics.
 
 <!-- source: {"path": "include/qsbit/decoder.hpp", "start": "struct DecoderConfig {", "end": "class DecoderSystem {"} -->
 ```cpp
@@ -281,6 +281,34 @@ struct DecoderSystemConfig {
   Tick link_latency = 1;
   std::uint32_t bytes_per_tick = 1, packet_overhead = 16;
   std::vector<DecoderConfig> decoders;
+  std::optional<ExternalDecoderConfig> external = {};
+};
+```
+<!-- /source -->
+
+<!-- source: {"path": "include/qsbit/decoder/external.hpp", "start": "struct DecoderMessage {", "end": "} // namespace qsbit"} -->
+```cpp
+struct DecoderMessage {
+  Tick tick;
+  Epoch epoch;
+  Id id;
+  std::uint32_t core;
+  std::variant<DecoderSubmit, DecoderQuery, DecoderReset> payload;
+};
+struct DecoderResponse {
+  Id request;
+  bool flip;
+};
+struct DecoderProgress {
+  std::optional<Tick> next_tick;
+  std::vector<DecoderResponse> responses;
+};
+struct ExternalDecoderConfig {
+  std::map<std::uint32_t, std::set<std::uint32_t>> observables;
+  // Refused messages have no side effects. Progress commits after all memory edges.
+  std::function<bool(const DecoderMessage &)> accept;
+  std::function<DecoderProgress(Tick)> advance;
+  std::function<void()> restart;
 };
 ```
 <!-- /source -->
@@ -289,7 +317,8 @@ struct DecoderSystemConfig {
 
 `TraceEvent` stores a timestamp, kind and event-specific fields.
 The kind determines the meaning of `id`, `cycle` and `value`. Decoder events carry
-an explicit `DecoderTrace` payload with decoder ID, tag and queue counts.
+an explicit `DecoderTrace` payload with decoder ID, tag and queue counts. External
+events also identify execution instances and queried observables.
 JSONL serialization adds `schema: 1`.
 
 Source: [include/qsbit/trace.hpp](../include/qsbit/trace.hpp).

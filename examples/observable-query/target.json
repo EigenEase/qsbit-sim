@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "observable-feedback",
+  "start_ns": 10000,
+  "block_cycles": 500,
+  "ideal": {"max_qubits": 2, "gate_duration_ns": 60, "measurement_duration_ns": 80, "reset_duration_ns": 100},
+  "decoding": {
+    "mmio_base": 1073741824,
+    "external": {
+      "factory": "example_decoder:Decoder",
+      "options": {"branch_latency": 2000, "output_latency": 60000},
+      "decoders": [{
+        "id": 0,
+        "observables": [
+          {"id": 7, "packet": 11, "bit": 0},
+          {"id": 8, "packet": 11, "bit": 1}
+        ]
+      }]
+    }
+  }
+}

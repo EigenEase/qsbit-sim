@@ -2,14 +2,115 @@
 
 The decoder receives measurement bits through memory-mapped I/O (MMIO)
 registers and returns correction bits to the controller. A session is identified
-by core ID and decoder ID. A run configuration specifies the
-decoder algorithm, transfer bandwidth, link delay, processing latency and
+by core ID and decoder ID. The built-in configuration specifies
+the decoder algorithm, transfer bandwidth, link delay, processing latency and
 queue capacities. The [surface-code memory example](../examples/qec/README.md)
 uses these registers to obtain a logical observable flip bit and correct the
 recorded logical result. The [repetition-code loop](../examples/qec/README.md#correct-data-qubits-during-a-loop)
 uses the decoder's correction mask to apply X to data qubits before the next round.
 
-## Configure a decoder
+## External decoding systems
+
+At compile time, `qsbitc` records the measurement submissions and observable
+queries in the controller program and traces how each flip prediction can
+reach a branch or output through classical operations. The external simulator
+receives this information before the first packet, chooses when to start work,
+and models transfers, queuing and execution.
+
+At runtime, a query requests the flip prediction for one observable in one
+execution instance. The controller waits for that bit and XORs it with the raw
+parity. Unrelated work can continue. A query imposes no window boundary.
+
+### Compile and run the example
+
+Build with `QSBIT_PYTHON_BACKENDS=ON` and use a `qsbitc` with
+`submit_measurements_ui64` and `query_observable_ui64` support. From the
+simulator repository root, run the following with the selected Python environment.
+
+```sh
+python examples/observable-query/run.py --compiler ../qsbit-compiler/build-clang/qsbitc \
+  --sim build-clang/qsbit-sim --output out/observable-query
+```
+
+The [controller](../examples/observable-query/feedback.ll) sends two bits
+in packet 11. The [example backend](../examples/observable-query/example_decoder.py)
+uses each bit as a synthetic flip prediction. It schedules both jobs on
+submission and uses the compiler's `consumers` list to give branch inputs
+the shorter latency. Observable 7 becomes available after 2,000 ns and
+controls an X gate. Observable 8 becomes available after 60,000 ns. The script checks the
+branch, the output bits `1, 0` and both response times in `feedback.trace.jsonl`.
+The example tests timing and routing with mock measurements.
+
+### Compile-time information
+
+Set `decoding.mmio_base` and `decoding.external` in the compiler
+[target](../examples/observable-query/target.json). Specify `factory` as
+`module:factory` and supply `decoders`, each with a unique 32-bit `id` and a
+nonempty list of `observables` with IDs unique within that decoder. Each
+decoder and observable may carry application data such as detector definitions,
+packet bit positions, parity expressions and branch conditions. Put shared
+backend settings in the optional `options` object. The program generator
+supplies these physical definitions.
+
+The compiler adds `sites` to `decoding.external` in the manifest and run
+configuration. Each site identifies the decoder and the zero-based basic block
+and instruction in the prepared QIR. A submit site carries a `packet` tag. A
+query site carries an `observable` ID and its possible `consumers`. A branch
+lists its true and false successor blocks in that order. These are potential
+uses. The actual path, iteration count and request times depend on execution.
+
+### Python adapter
+
+Set `python_path` in the run file if the factory module is outside the Python
+environment. The factory receives the complete `external` object and returns
+one backend shared by all cores and decoder IDs. It owns the links, queues,
+windowing policy and decoding algorithm. Implement two methods.
+
+- `accept(event) -> bool` runs on a controller command write. Return `True` to
+  take ownership or `False` to stall the write. A refused command must have no
+  side effects. The controller retries it on a later memory edge.
+- `advance(tick) -> (next_tick, responses)` runs after all memory accesses at
+  a tick with an accepted command or a scheduled wakeup. Return the next
+  absolute wakeup in nanoseconds, strictly greater than `tick`, or `None` if
+  no timed work remains. Each call replaces the previous wakeup. Return every
+  response due now as a pair `(query_request_id, flip)` with a Boolean flip.
+  For an already computed result, return it during the query tick if the
+  return path permits. A core can read it on a subsequent memory edge.
+
+Each event is a dictionary with `kind`, `tick` in nanoseconds, reset `epoch`,
+request `id`, `core` and `decoder`. Only accepted IDs are committed.
+
+| Kind | Additional fields | Meaning |
+| --- | --- | --- |
+| `measurement` | `instance`, `tag`, `count`, `data` | The low `count` bits carry 1–64 measurements in least-significant-bit-first order. |
+| `query` | `instance`, `observable` | Return one flip for this request ID. |
+| `reset` | None | Cancel all work and cached results for this core and decoder before accepting the reset. |
+
+Use a distinct 64-bit instance ID for each iteration or attempt. Repeated
+queries for the same instance and observable should reuse the same prediction.
+Each core and decoder pair has one response slot. A new query requires the
+previous response to be consumed. Other pairs can receive responses in any
+order. Unknown, duplicate or cancelled responses cause a protocol fault.
+A simulator reset recreates the Python backend and clears all slots and
+wakeups. The simulation waits for pending queries and scheduled wakeups
+before stopping. Callback wall time never advances simulated time.
+
+### External MMIO
+
+The external interface uses the same 32-byte address range. Writes to offsets
+24 and 28 stage the low and high words of `instance`. Offset 16 stages the
+packet tag for command 1 or the observable ID for command 4. Write commands
+to offset 20. Command 1 submits the staged packet, command 4 issues a query,
+command 3 consumes the selected response and command 2 resets the session.
+
+Reading offset 20 reports 0 for no query, 2 for a pending query and 1 for a
+ready response, regardless of unrelated work. Offset 4 reads as 1. Read the
+flip from offset 24 when ready. Offset 28 reads as 0 for a ready response.
+`DecoderQuerySubmitted`, `DecoderResultReturned` and `DecoderResultConsumed`
+share a request ID and report the instance and observable. The built-in queue
+counters remain zero in external mode.
+
+## Configure a built-in decoder
 
 Install the `qec` extra and build with `QSBIT_PYTHON_BACKENDS=ON`.
 Add a `decoding` object to the run file. All fields below are required.
@@ -99,7 +200,7 @@ The algorithm runs synchronously when a complete window is admitted. Its host
 execution time does not advance simulation time. The configured processing
 and transport delays determine when the CPU can observe its result.
 
-## Timing and capacity
+## Built-in timing and capacity
 
 Each direction has one shared FIFO link. A packet occupies that link for
 `max(1, ceil((packet_overhead + payload_bytes) / bytes_per_tick))` nanoseconds,
@@ -129,7 +230,7 @@ Place `wait 0` before decoder polling to let the TCU pause when its queue
 empties. CPU polling and decoder processing continue in physical time. See
 [pause and deadline rules](module-architecture.md#start-deadlines-and-empty-queues).
 
-## Registers
+## Built-in registers
 
 Each core has separate staging registers at the same MMIO address. Accesses
 must be aligned 32-bit data loads or stores.
@@ -168,6 +269,12 @@ program that exits without completing it. An unread completed result does not
 prevent drain.
 
 ## Trace
+
+In external mode, a packet's request ID identifies a single submission.
+A query gets a distinct ID that follows the response through consumption.
+See [external MMIO](#external-mmio) for query fields.
+
+### Built-in trace
 
 `DecoderRequestSubmitted`, `DecoderRequestSent` and `DecoderRequestArrived`
 record the request path. `DecoderStarted`, `DecoderCompleted` and

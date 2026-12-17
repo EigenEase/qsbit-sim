@@ -185,6 +185,12 @@ Indexed paired-gate definitions and gate-output resolution.
 Acquisition pairing, readiness calculation and sampled-result lifetime.
 [Open header](../include/qsbit/device/readouts.hpp).
 
+(external_8hpp)=
+## decoder/external.hpp
+
+Measurement packets, observable queries and timed responses for external decoder adapters.
+[Open header](../include/qsbit/decoder/external.hpp).
+
 (mmio_8hpp)=
 ## decoder/mmio.hpp
 

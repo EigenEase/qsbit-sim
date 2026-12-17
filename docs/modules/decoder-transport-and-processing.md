@@ -1,8 +1,8 @@
 # Decoder transport and processing
 
 `DecoderSystem` transfers measurement bits from controller memory-mapped I/O
-(MMIO) registers to a decoding algorithm and returns correction bits. All cores
-share the transport links and decoder processing capacity. Each core and decoder
+(MMIO) registers to a decoding algorithm and returns correction bits. In built-in
+mode all cores share the transport links and decoder processing capacity. Each core and decoder
 ID pair has its own input window and accumulated corrections.
 
 ## Connections
@@ -19,7 +19,16 @@ ID pair has its own input window and accumulated corrections.
 See [decoder configuration and registers](../decoding.md) for the JSON fields,
 MMIO commands and timing equations.
 
-## Requests, jobs and results
+## External decoding
+
+The [external interface](../decoding.md#external-decoding-systems) forwards
+individual measurement packets and observable queries to a shared backend.
+The backend controls admission and requests timed wakeups. Each core and
+decoder pair can have one outstanding query. A ready flip becomes readable
+after the memory edge, independently of unrelated work. Session reset cancels
+one pair. Simulator reset invalidates all requests.
+
+## Built-in requests, jobs and results
 
 `DecoderMmio` validates addresses, register permissions and command operands.
 `DecoderSystem` accepts its commands, applies queue backpressure and advances
@@ -72,13 +81,17 @@ returns the wrong number of correction bits raises `BackendFailure`.
 ## Implementation and tests
 
 Source: [decoder.hpp](../../include/qsbit/decoder.hpp),
-[decoder.cpp](../../src/decoder.cpp), [decoder/mmio.cpp](../../src/decoder/mmio.cpp), [simulator.cpp](../../src/simulator.cpp)
+[decoder.cpp](../../src/decoder.cpp), [external.cpp](../../src/decoder/external.cpp), [decoder/mmio.cpp](../../src/decoder/mmio.cpp), [simulator.cpp](../../src/simulator.cpp)
 and [decoding.py](../../python/qsbit_backend/decoding.py).
 
 **CTest:** `decoder.transport`.
 
 The tests cover transfer and processing times, queue backpressure, correction
 accumulation, core routing, 64-bit payloads, reset ordering and invalid accesses.
+They also cover external admission, out-of-order responses across cores,
+cancelled and duplicate responses, and invalid wakeups. With Python backends
+and `QSBIT_QIR_COMPILER`, `example.observable_query` checks compiled feedback
+and independent observable timing.
 Optional `decoder.pymatching` checks matrix configuration and correction masks.
 Cross-project `integration.qec` runs compiled surface-code decoding and
 repetition-code feedback programs.
