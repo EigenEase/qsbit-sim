@@ -27,7 +27,7 @@ jobs:
       - name: Check out qsbit-compiler main
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          repository: qsbit-org/qsbit-compiler
+          repository: EigenEase/qsbit-compiler
           ref: main
           path: qsbit-compiler
       - name: Check out Bloq QIR exporter
@@ -84,6 +84,12 @@ jobs:
         run: |
           qsbitc examples/bell.ll --target targets/sim-default.json -o build-clang/installed/bell.elf
           qsbit-run build-clang/installed/bell.elf --backend aer --shots 2 --out-dir build-clang/installed/results
+      - name: Test external decoder observable queries
+        working-directory: qsbit-sim
+        run: |
+          "$VIRTUAL_ENV/bin/python" tests/observable_query.py \
+            "$RUNNER_TEMP/qsbit/bin/qsbitc" "$RUNNER_TEMP/qsbit/bin/qsbit-sim" \
+            "$RUNNER_TEMP/observable-query"
       - name: Test measurement results, Bell states and decoder feedback
         working-directory: qsbit-compiler
         run: ctest --preset clang-ninja --no-tests=error -R '^integration\.(mock|aer|qec|bloq)$'

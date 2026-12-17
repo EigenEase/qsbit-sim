@@ -6,7 +6,7 @@ study CPU timing, control queues and feedback with a mock or numerical backend.
 
 ```{note}
 qsbit-sim is in early development. Its architecture and APIs may change without
-backward compatibility. Feedback and bug reports are welcome on [GitHub Issues](https://github.com/qsbit-org/qsbit-sim/issues).
+backward compatibility. Feedback and bug reports are welcome on [GitHub Issues](https://github.com/EigenEase/qsbit-sim/issues).
 ```
 
 ## Start here

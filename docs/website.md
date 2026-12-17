@@ -101,6 +101,6 @@ light and dark themes, timeline scale, data font size and text enlargement.
 CI uploads the HTML, browser captures and test logs as workflow artifacts.
 After the native, macOS and documentation jobs pass on `main`, CI publishes
 the tested HTML to
-[qsbit-sim documentation](https://qsbit-org.github.io/qsbit-sim/). Pull requests
+[qsbit-sim documentation](https://eigenease.github.io/qsbit-sim/). Pull requests
 build and test the website without publishing it. To republish `main`, run the
 **Build and verify** workflow from the repository Actions tab.

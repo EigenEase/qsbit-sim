@@ -33,7 +33,7 @@ html_theme_options = {
     "navbar_start": ["navbar-logo"],
     "navbar_center": [],
     "navbar_end": ["theme-switcher", "navbar-icon-links"],
-    "github_url": "https://github.com/qsbit-org/qsbit-sim",
+    "github_url": "https://github.com/EigenEase/qsbit-sim",
     "show_nav_level": 2,
     "navigation_depth": 3,
     "show_prev_next": False,
@@ -51,4 +51,4 @@ nitpick_ignore = [("cpp:identifier", "sc_core"), ("cpp:identifier", "Impl")]
 
 html_show_copyright = False
 
-html_baseurl = "https://qsbit-org.github.io/qsbit-sim/"
+html_baseurl = "https://eigenease.github.io/qsbit-sim/"

@@ -1,8 +1,8 @@
 # QSBIT simulator
 
-[![CI](https://github.com/qsbit-org/qsbit-sim/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/qsbit-org/qsbit-sim/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-online-blue)](https://qsbit-org.github.io/qsbit-sim/)
-[![License](https://img.shields.io/github/license/qsbit-org/qsbit-sim)](LICENSE)
+[![CI](https://github.com/EigenEase/qsbit-sim/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/EigenEase/qsbit-sim/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-online-blue)](https://eigenease.github.io/qsbit-sim/)
+[![License](https://img.shields.io/github/license/EigenEase/qsbit-sim)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue)](docs/prerequisites.md)
 
 In fault-tolerant quantum computing, delays in classical control and decoding can stall quantum execution. qsbit-sim provides cycle-level simulation of quantum control systems to help evaluate architectural trade-offs and identify timing bottlenecks before hardware implementation.
@@ -11,13 +11,13 @@ In fault-tolerant quantum computing, delays in classical control and decoding ca
 The project is inspired by [CACTUS](https://github.com/gtaifu/CACTUS), a
 quantum-control architecture simulator.
 
-[Documentation](https://qsbit-org.github.io/qsbit-sim/) ·
+[Documentation](https://eigenease.github.io/qsbit-sim/) ·
 [Examples](examples/README.md) ·
-[Execution player](https://qsbit-org.github.io/qsbit-sim/execution.html)
+[Execution player](https://eigenease.github.io/qsbit-sim/execution.html)
 
 > [!NOTE]
 > qsbit-sim is in early development. Its architecture and APIs may change without
-> backward compatibility. [Feedback and bug reports](https://github.com/qsbit-org/qsbit-sim/issues) are welcome.
+> backward compatibility. [Feedback and bug reports](https://github.com/EigenEase/qsbit-sim/issues) are welcome.
 
 ## Build
 
@@ -64,7 +64,7 @@ If you use qsbit-sim in your work, please cite the software repository:
   title        = {{qsbit-sim}: A quantum-control hardware simulator},
   year         = {2026},
   howpublished = {GitHub repository},
-  url          = {https://github.com/qsbit-org/qsbit-sim}
+  url          = {https://github.com/EigenEase/qsbit-sim}
 }
 ```
 

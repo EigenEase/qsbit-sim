@@ -9,7 +9,7 @@ For a memory graph authored and compiled in Bloq, use the
 
 ## Setup
 
-Install [qsbit-compiler](https://github.com/qsbit-org/qsbit-compiler#build)
+Install [qsbit-compiler](https://github.com/EigenEase/qsbit-compiler#build)
 on PATH. From the qsbit-sim repository root:
 
 ```sh
@@ -76,7 +76,7 @@ The correction checks remain unchanged. The trace records `WaitZeroExecuted`,
 
 ## Correct data qubits during a loop
 
-The compiler's [repetition-code example](https://github.com/qsbit-org/qsbit-compiler/tree/main/examples/qec)
+The compiler's [repetition-code example](https://github.com/EigenEase/qsbit-compiler/tree/main/examples/qec)
 uses two parity measurements to identify a bit flip on three data qubits.
 It applies the decoder's physical correction before the next round and runs
 three rounds in an LLVM control-flow loop. Set `QSBIT_COMPILER_SOURCE` to the

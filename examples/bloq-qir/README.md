@@ -9,7 +9,7 @@ observable. PyMatching supplies the logical correction through decoder MMIO.
 
 Use a Bloq checkout containing the
 [`bloq_qir` exporter](https://github.com/Zhaoyilunnn/bloq/tree/experiment/bloq-qir/bloq_qir)
-and install [qsbit-compiler](https://github.com/qsbit-org/qsbit-compiler#build)
+and install [qsbit-compiler](https://github.com/EigenEase/qsbit-compiler#build)
 on PATH. Build the exporter with Bloq's pinned Rust toolchain and LLVM 21's
 `opt-21` and `llvm-as-21` available on PATH:
 

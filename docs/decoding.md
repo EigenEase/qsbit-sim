@@ -187,7 +187,7 @@ The adapter computes detector bits by multiplying `measurement_to_detector`
 by the input vector modulo two, then calls PyMatching. The `observables`
 matrix determines whether the returned bits represent physical corrections
 or logical observable flips. See the repetition-code target in the
-[compiler examples](https://github.com/qsbit-org/qsbit-compiler/tree/main/examples/qec).
+[compiler examples](https://github.com/EigenEase/qsbit-compiler/tree/main/examples/qec).
 
 ### Custom algorithms
 

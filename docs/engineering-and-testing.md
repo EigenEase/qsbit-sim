@@ -167,6 +167,14 @@ text and bitcode input, conditional decoder waits, repeated correction queries,
 multibit masks and surface-code memory. Input-format and decoder-latency cases
 are maintained in the compiler repository.
 
+### External decoder queries
+
+Both workflows run [the observable query test](../tests/observable_query.py)
+with the installed compiler and simulator. It checks the compiled branch
+dependencies, confirms that the controller can act while another observable
+is still pending, and verifies same-tick replies for precomputed results.
+It also checks the diagnostic for a missing decoder factory.
+
 ### Bloq example
 
 `example.bloq_qir` runs the [Bloq example](../examples/bloq-qir/README.md) for
